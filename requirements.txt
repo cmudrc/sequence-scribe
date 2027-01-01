@@ -1,12 +1,12 @@
 # Main frameworks
-torch==2.2.1
-torchvision==0.17.1
+torch==2.16.0
+torchvision==0.29.1
 numpy==1.26.4
 
 # Deep learning / ML libraries
-transformers==4.42.3
-bitsandbytes==0.41.1
-accelerate==0.27.2
+transformers==5.27.1
+bitsandbytes==0.51.0
+accelerate==1.16.0
 timm==0.9.16
 open_clip_torch==2.24.0
 hmmlearn==0.3.2
@@ -18,22 +18,22 @@ supervision==0.18.0
 opencv-python==4.9.0.80
 opencv-python-headless==4.11.0.86
 easyocr==1.7.1
-Pillow==10.2.0
+Pillow==13.0.0
 
 # PaddlePaddle ecosystem
-paddlepaddle==2.6.2
-paddleocr==2.10.0
+paddlepaddle==3.3.1
+paddleocr==3.8.0
 
 # Hugging Face ecosystem
-huggingface_hub==0.29.3
-qwen-v1-utils # Use latest version
+huggingface_hub==2.9.0
 
 # Utilities and tools
 matplotlib==3.8.2
-black==24.2.0
-setuptools==69.1.0
+black==26.12.0
+setuptools==84.2.1
 dill==0.3.8
 
 # API and UI
-openai==1.12.0
-gradio==4.19.2
+openai==2.54.0
+gradio==6.34.0
+soupsieve==4.1.6  # Keep PaddleOCR's HTML parser dependency on a patched release.

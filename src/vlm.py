@@ -6,8 +6,8 @@ def make_vlm_model() -> transformers.Qwen2VLForConditionalGeneration:
     # Load model with memory optimizations
     model = transformers.Qwen2VLForConditionalGeneration.from_pretrained(
         "Qwen/Qwen2-VL-7B-Instruct",
-        torch_dtype=torch.bfloat16,
-        load_in_4bit=True,
+        dtype=torch.bfloat16,
+        quantization_config=transformers.BitsAndBytesConfig(load_in_4bit=True),
         device_map="auto",
     )
 
