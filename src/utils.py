@@ -19,16 +19,6 @@ import numpy as np
 from matplotlib import pyplot as plt
 import easyocr
 from paddleocr import PaddleOCR
-reader = easyocr.Reader(['en'])
-paddle_ocr = PaddleOCR(
-    lang='en',  # other lang also available
-    use_angle_cls=False,
-    use_gpu=False,  # using cuda will conflict with pytorch in the same process
-    show_log=False,
-    max_batch_size=1024,
-    use_dilation=True,  # improves accuracy
-    det_db_score_mode='slow',  # improves accuracy
-    rec_batch_num=1024)
 import time
 import base64
 
@@ -43,6 +33,25 @@ import re
 from torchvision.transforms import ToPILImage
 import supervision as sv
 import torchvision.transforms as T
+
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def get_easyocr_reader():
+    return easyocr.Reader(["en"])
+
+
+@lru_cache(maxsize=1)
+def get_paddleocr_reader():
+    return PaddleOCR(
+        lang="en",
+        ocr_version="PP-OCRv4",
+        device="cpu",
+        use_doc_orientation_classify=False,
+        use_doc_unwarping=False,
+        use_textline_orientation=False,
+    )
 
 def generate_element_id(bbox, content=''):
     """
@@ -146,11 +155,11 @@ def get_caption_model_processor(model_name, model_name_or_path, device=None):
         processor = Blip2Processor.from_pretrained("Salesforce/blip2-opt-2.7b")
         if device == 'cpu':
             model = Blip2ForConditionalGeneration.from_pretrained(
-            model_name_or_path, device_map=None, torch_dtype=torch.float32
+            model_name_or_path, device_map=None, dtype=torch.float32
         ) 
         else:
             model = Blip2ForConditionalGeneration.from_pretrained(
-            model_name_or_path, device_map=None, torch_dtype=torch.float16
+            model_name_or_path, device_map=None, dtype=torch.float16
         ).to(device)
     elif model_name == "florence2":
         from transformers import AutoProcessor, AutoModelForCausalLM 
@@ -158,14 +167,14 @@ def get_caption_model_processor(model_name, model_name_or_path, device=None):
         if device == 'cpu':
             model = AutoModelForCausalLM.from_pretrained(
                 model_name_or_path, 
-                torch_dtype=torch.float32, 
+                dtype=torch.float32,
                 trust_remote_code=True,
                 attn_implementation = 'eager' # Disables flash attention and persists default PyTorch attention mechanism
             )
         else:
             model = AutoModelForCausalLM.from_pretrained(
                 model_name_or_path, 
-                torch_dtype=torch.float16, 
+                dtype=torch.float16,
                 trust_remote_code=True,
                 attn_implementation = 'eager' # Disables flash attention and persists default PyTorch attention mechanism
             ).to(device)
@@ -618,14 +627,19 @@ def check_ocr_box(image_path, display_img = True, output_bb_format='xywh', goal_
             text_threshold = 0.5
         else:
             text_threshold = easyocr_args['text_threshold']
-        result = paddle_ocr.ocr(image_path, cls=False)[0]
-        conf = [item[1] for item in result]
-        coord = [item[0] for item in result if item[1][1] > text_threshold]
-        text = [item[1][0] for item in result if item[1][1] > text_threshold]
+        coord = []
+        text = []
+        for result in get_paddleocr_reader().predict(image_path):
+            for polygon, label, score in zip(
+                result["rec_polys"], result["rec_texts"], result["rec_scores"], strict=True
+            ):
+                if score > text_threshold:
+                    coord.append(polygon)
+                    text.append(label)
     else:  # EasyOCR
         if easyocr_args is None:
             easyocr_args = {}
-        result = reader.readtext(image_path, **easyocr_args)
+        result = get_easyocr_reader().readtext(image_path, **easyocr_args)
         # print('goal filtering pred:', result[-5:])
         coord = [item[0] for item in result]
         text = [item[1] for item in result]

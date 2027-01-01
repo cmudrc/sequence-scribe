@@ -5,6 +5,7 @@ import torch
 import numpy as np
 import argparse
 import sys
+from functools import lru_cache
 from PIL import Image
 from pathlib import Path
 from typing import List, Dict, Any, Tuple
@@ -41,14 +42,16 @@ def find_model_path(model_filename='best.pt', search_folder='weights/icon_detect
         
     raise FileNotFoundError(f"Model file '{model_filename}' not found in any parent directory.")
 
-# Initialize models globally for icon detection
-ICON_DETECT_MODEL_PATH = find_model_path()
 ICON_CAPTION_MODEL_NAME = 'florence2'
 ICON_CAPTION_MODEL_PATH = 'Microsoft/Florence-2-base'
 
-# Load YOLO Model for icon detection
-yolo_model = get_yolo_model(ICON_DETECT_MODEL_PATH)
-caption_model_processor = get_caption_model_processor(ICON_CAPTION_MODEL_NAME, ICON_CAPTION_MODEL_PATH)
+
+@lru_cache(maxsize=1)
+def get_icon_models():
+    return (
+        get_yolo_model(find_model_path()),
+        get_caption_model_processor(ICON_CAPTION_MODEL_NAME, ICON_CAPTION_MODEL_PATH),
+    )
 
 
 def extract_frames_from_video(
@@ -104,6 +107,7 @@ def parse_frame(frame_path: str, previous_elements: List[Dict] = None) -> List[D
     if previous_elements is None:
         previous_elements = []
         
+    yolo_model, caption_model_processor = get_icon_models()
     image = Image.open(frame_path)
     box_threshold = 0.05
     iou_threshold = 0.1
